@@ -51,9 +51,8 @@ way, and every link is recorded as rejected:
    - Don't tick any box. Just add the `validated` label, like usual, or
    - Close the issue as **"not planned"** (the button next to "Close issue").
 
-To see every link in one place, open `data/all-links.csv` in Excel or Sheets. It lists the approved and upstream links per language. Rejected links are never in it. Approvals update it
-automatically; the upstream part is a saved copy, so refresh it now and then
-with `npm run refresh-all-links` and commit the result.
+To see every link in one place, open `data/all-links.csv` in Excel or Sheets. It lists the approved and upstream links per language. Rejected links are never in it. Approvals update it automatically; the upstream part is a saved copy, which a scheduled job
+refreshes on the 1st of each month.
 
 ## For developers/maintainers
 
@@ -63,6 +62,11 @@ This repo is the engine behind the site above. It's a Next.js app on
 upstream Common Crawl's
 [`web-languages`](https://github.com/commoncrawl/web-languages) repo, and submissions are GitHub
 issues that end up in a CSV file in this repo.
+
+**Node versions:** the GitHub workflows run on Node 24
+(`actions/checkout@v7`, `actions/setup-node@v7`) as of December 2026. Before
+that they used the `v4` actions, which ran on Node 20, and ran the scripts on
+Node 22.
 
 ```bash
 npm install
@@ -136,8 +140,10 @@ every deploy pulls in the languages and links added upstream. To pick up
 new upstream changes without a code change, redeploy on Railway. Each
 upstream language file supplies its own name, other names, category and
 ISO-639-3 code; the sync warns about any file that has no code. The
-exception is `data/all-links.csv`: a deploy only copies the committed file, so
-refresh it with `npm run refresh-all-links`.
+exception is `data/all-links.csv`: a deploy only copies the committed file.
+`.github/workflows/refresh-links.yml` refreshes it monthly (or run it by hand
+from the Actions tab), records the date in `data/last-checked.txt` and commits
+both, which also redeploys the site.
 
 **Deploying:** Railway auto-builds on push to the connected branch, with
 `GITHUB_TOKEN` and `GITHUB_REPO` set as service variables before the first

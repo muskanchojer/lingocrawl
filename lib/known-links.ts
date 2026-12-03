@@ -2,10 +2,17 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseCsvRecords } from "./csv";
 
-/** The same address with and without a trailing slash, so
- * "https://a.com/x" and "https://a.com/x/" count as one link. */
-export function urlVariants(url: string): string[] {
-  return url.endsWith("/") ? [url, url.slice(0, -1)] : [url, `${url}/`];
+/** What two spellings of one link have in common: http/https, a leading
+ * "www.", a trailing slash and host capitals are ignored. For comparing only;
+ * the address stored is always the one that was typed. */
+export function linkKey(url: string): string {
+  try {
+    const { protocol, host, pathname, search, hash } = new URL(url);
+    if (protocol !== "http:" && protocol !== "https:") return url;
+    return host.replace(/^www\./, "") + pathname.replace(/\/+$/, "") + search + hash;
+  } catch {
+    return url;
+  }
 }
 
 async function readIfExists(file: string): Promise<string | null> {
@@ -17,7 +24,7 @@ async function readIfExists(file: string): Promise<string | null> {
   }
 }
 
-/** Every link already known for a language, in both slash variants: the
+/** The `linkKey` of every link already known for a language: the
  * upstream list (public/repo-links/<id>.json, written at build time) plus
  * links approved since (data/accepted.csv). `languageId` must already
  * be validated — it becomes part of a file name. */
@@ -38,5 +45,5 @@ export async function readKnownUrls(
           .map((row) => row.url)
       : []),
   ];
-  return new Set(urls.flatMap(urlVariants));
+  return new Set(urls.map(linkKey));
 }

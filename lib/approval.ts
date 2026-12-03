@@ -1,5 +1,5 @@
 import { parseCsvRecords, type CsvRecord } from "./csv";
-import { urlVariants } from "./known-links";
+import { linkKey } from "./known-links";
 import type { ParsedIssue, ReviewedLink } from "./submission-issue";
 
 /** `issue` is the issue's web address. */
@@ -27,17 +27,18 @@ export function approvedRecords(
   const known = new Set(
     parseCsvRecords(existingCsv)
       .filter((row) => row.language_id === parsed.languageId)
-      .flatMap((row) => urlVariants(row.url)),
+      .map((row) => linkKey(row.url)),
   );
 
   const records: CsvRecord[] = [];
   const duplicates: string[] = [];
   for (const link of parsed.links.filter((link) => link.checked)) {
-    if (known.has(link.url)) {
+    const key = linkKey(link.url);
+    if (known.has(key)) {
       duplicates.push(link.url);
       continue;
     }
-    for (const variant of urlVariants(link.url)) known.add(variant);
+    known.add(key);
     records.push(toRecord(parsed, link, decision));
   }
   return { records, duplicates };

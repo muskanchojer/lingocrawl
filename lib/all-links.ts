@@ -1,5 +1,5 @@
 import { formatCsvRow, parseCsv, parseCsvRecords, type CsvRecord } from "./csv";
-import { urlVariants } from "./known-links";
+import { linkKey } from "./known-links";
 import type { RepoLink } from "./repo-markdown";
 
 export const ALL_LINKS_HEADER = "language_id,url,note,ui_locale,source,decided_at,issue";
@@ -24,11 +24,12 @@ export function mergeAccepted(
   for (const row of acceptedNewestFirst(acceptedCsv)) {
     let seen = known.get(row.language_id);
     if (!seen) {
-      seen = new Set((upstream.get(row.language_id) ?? []).flatMap((link) => urlVariants(link.url)));
+      seen = new Set((upstream.get(row.language_id) ?? []).map((link) => linkKey(link.url)));
       known.set(row.language_id, seen);
     }
-    if (seen.has(row.url)) continue;
-    for (const variant of urlVariants(row.url)) seen.add(variant);
+    const key = linkKey(row.url);
+    if (seen.has(key)) continue;
+    seen.add(key);
     added.set(row.language_id, [...(added.get(row.language_id) ?? []), { url: row.url, note: row.note || null }]);
   }
 

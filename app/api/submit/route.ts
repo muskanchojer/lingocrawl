@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createIssue } from "@/lib/github";
-import { readKnownUrls, urlVariants } from "@/lib/known-links";
+import { linkKey, readKnownUrls } from "@/lib/known-links";
 import { buildIssue } from "@/lib/submission-issue";
 import { submissionPayloadSchema } from "@/lib/validation";
 
@@ -27,8 +27,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not save submission" }, { status: 500 });
   }
   const fresh = links.filter((link) => {
-    if (taken.has(link.url)) return false;
-    for (const variant of urlVariants(link.url)) taken.add(variant);
+    const key = linkKey(link.url);
+    if (taken.has(key)) return false;
+    taken.add(key);
     return true;
   });
   const duplicates = links.length - fresh.length;

@@ -1,0 +1,48 @@
+name: Refresh links
+
+# Once a month: re-download the upstream web-languages repo into
+# data/all-links.csv and commit it, which also makes Railway redeploy with the
+# new languages and links.
+on:
+  schedule:
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Its own group: sharing "process-submission" could cancel a waiting approval.
+concurrency:
+  group: refresh-links
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    env:
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Refresh, commit and push
+        # data/last-checked.txt changes every run, so there is always a commit:
+        # GitHub switches schedules off after 60 days without repo activity.
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            npm run refresh-all-links
+            date -u +%F > data/last-checked.txt
+            git add data/all-links.csv data/last-checked.txt
+            git diff --cached --quiet && exit 0
+            git commit -m "Monthly link refresh"
+            git push origin "HEAD:${DEFAULT_BRANCH}" && exit 0
+            # An approval landed first: start again from its commit.
+            git fetch origin "${DEFAULT_BRANCH}"
+            git reset --hard "origin/${DEFAULT_BRANCH}"
+          done
+          echo "Could not push after 3 attempts."
+          exit 1
